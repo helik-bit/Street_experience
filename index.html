@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Street vendors in Mumbai: survey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Yatra+One&display=swap" rel="stylesheet">
+<style>
+  /* Palette from Heli's reference: brick red, sky blue, rust, gold, sand, ochre, slate blue */
+  :root { --red:#b52919; --red-deep:#8f1f13; --sky:#a8c0d9; --rust:#aa5441; --gold:#e4bd66; --sand:#e7cb8b; --ochre:#b46e3f; --slate:#7187b3;
+          --navy:#34507f; --sky-soft:#e8eff7; --tar:#2b2522; --grey:#6b625c; --line:#d6dde6; --wall:#ffffff; --accent:#b52919; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:18px/1.55 "Mukta", system-ui, sans-serif; color:var(--tar); background:var(--wall); }
+  main { max-width:620px; margin:0 auto; padding:14px 18px 120px; }
+
+  /* Route progress: each section is a stop on a bus route */
+  .route { position:relative; display:flex; justify-content:space-between; margin:6px 4px 22px; }
+  .route::before { content:""; position:absolute; left:8px; right:8px; top:8px; height:4px; background:var(--sky); border-radius:2px; }
+  .route .ridden { position:absolute; left:8px; top:8px; height:4px; background:var(--slate); border-radius:2px; transition:width .35s ease; }
+  .stop { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:4px; width:16px; }
+  .stop i { width:20px; height:20px; border-radius:50%; background:var(--wall); border:3px solid var(--sky); }
+  .stop.done i { background:var(--slate); border-color:var(--slate); }
+  .stop.now i { background:var(--gold); border-color:var(--red); box-shadow:0 0 0 3px #fff, 0 0 0 5px var(--red); }
+  .stop span { font-size:.72rem; color:var(--grey); white-space:nowrap; }
+  .stop.now span { color:var(--tar); font-weight:700; }
+
+  /* Painted signboard headings */
+  .board { background:var(--red); color:var(--sand); border-radius:8px; padding:14px 18px 10px;
+           box-shadow: inset 0 0 0 4px var(--red), inset 0 0 0 6px var(--gold); margin:0 0 14px; }
+  .board h1, .board h2 { font-family:"Yatra One", "Mukta", serif; font-weight:400; margin:0; line-height:1.15; letter-spacing:.01em; }
+  .board h1 { font-size:2rem; }
+  .board h2 { font-size:1.65rem; }
+  .intro { font-size:1.05rem; margin:0 0 6px; }
+
+  .qcard { background:var(--sky-soft); border-left:5px solid var(--navy); border-radius:10px; padding:14px 14px 16px; margin:18px 0 0; }
+  .q { font-weight:700; font-size:1.08rem; line-height:1.35; margin:0 0 .3em; color:var(--navy); }
+  .qcard .row { border-top-color:#cbd8e8; }
+  .qcard .row:first-of-type { border-top:none; }
+  .hint { color:var(--grey); font-size:.92rem; margin:0 0 .7em; }
+
+  /* Answer options: white tiles that turn gold when chosen */
+  .opts { display:flex; flex-direction:column; gap:8px; }
+  .opt { position:relative; display:flex; align-items:center; gap:12px; min-height:50px; padding:10px 16px; border:2px solid #cbd8e8; border-radius:10px; background:#fff; cursor:pointer; transition:border-color .12s, background .12s; }
+  .opt input { position:absolute; opacity:0; pointer-events:none; }
+  .opt::before { content:""; flex:none; width:20px; height:20px; border:2px solid var(--sky); border-radius:50%; background:#fff; }
+  .opts[role=group] .opt::before { border-radius:5px; }
+  .opt:hover { border-color:var(--slate); }
+  .opt:has(input:checked) { background:var(--gold); border-color:var(--ochre); font-weight:700; }
+  .opt:has(input:checked)::before { background:var(--red); border-color:var(--red); box-shadow:inset 0 0 0 4px var(--gold); }
+  .opt:has(input:focus-visible) { outline:3px solid var(--slate); outline-offset:2px; }
+
+  .pills { flex-direction:row; flex-wrap:wrap; }
+  .pills .opt { min-width:54px; justify-content:center; padding:8px 14px; }
+  .pills .opt::before, .chips .opt::before { display:none; }
+  .chips { flex-direction:row; flex-wrap:wrap; gap:8px; }
+  .chips .opt { border-radius:999px; min-height:46px; padding:8px 18px; }
+
+  .row { padding:14px 0 12px; border-top:1px solid var(--line); }
+  .row > p { margin:0 0 8px; }
+
+  textarea, input[type=text] { width:100%; font:inherit; padding:12px 14px; border:2px solid var(--line); border-radius:10px; background:#fff; color:var(--tar); }
+  textarea { min-height:96px; resize:vertical; }
+  textarea:focus, input[type=text]:focus { outline:none; border-color:var(--slate); }
+
+  /* Photo pick */
+  img.photo { width:100%; border-radius:8px; display:block; background:#ddd; }
+  .pair { display:grid; grid-template-columns:1fr; gap:14px; margin-top:10px; }
+  .pickwrap { position:relative; }
+  .pick { display:block; width:100%; padding:0; border:4px solid transparent; border-radius:12px; background:none; cursor:pointer; min-height:0; position:relative; overflow:hidden; }
+  .pick img.photo { cursor:pointer; }
+  .pick.picked { border-color:var(--gold); box-shadow:0 0 0 2px var(--ochre); }
+  .pick .tag { position:absolute; left:10px; top:10px; background:var(--slate); color:#fff; font-family:"Yatra One", serif; font-size:1rem; padding:2px 12px 0; border-radius:6px; }
+  .pick.picked .tag { background:var(--gold); color:var(--tar); }
+  .zoombtn { position:absolute; right:10px; top:10px; min-height:0; width:auto; height:30px; padding:0 10px; border-radius:6px; border:none; background:rgba(255,255,255,.92); color:var(--tar); font-size:.85rem; font-weight:700; flex:none; }
+  .nodiff { margin-top:12px; justify-content:center; }
+  .zoom { position:fixed; inset:0; background:rgba(20,18,17,.92); display:flex; align-items:center; justify-content:center; z-index:10; cursor:zoom-out; }
+  .zoom img { max-width:100%; max-height:100%; }
+  figure { margin:0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pick.picked { animation:stamp .28s ease-out; }
+    @keyframes stamp { 0% { transform:scale(.97); } 60% { transform:scale(1.015); } 100% { transform:scale(1); } }
+  }
+
+  /* Bottom bar */
+  nav { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:2px solid var(--sky); padding:12px 18px calc(12px + env(safe-area-inset-bottom)); }
+  nav .in { max-width:620px; margin:0 auto; display:flex; gap:12px; }
+  button { font:inherit; font-weight:700; min-height:50px; padding:0 20px; border-radius:10px; border:2px solid var(--slate); background:#fff; color:var(--tar); cursor:pointer; flex:1; }
+  button.primary { background:var(--red); border-color:var(--red); color:#fff; }
+  button.primary:not(:disabled):active { background:var(--red-deep); }
+  button:focus-visible { outline:3px solid var(--slate); outline-offset:2px; }
+  button:disabled { opacity:.4; cursor:default; }
+
+  .note { background:#fbf3e0; border:2px solid var(--sand); border-radius:10px; padding:10px 14px; font-size:.92rem; margin-top:12px; }
+  .consent ul { padding-left:1.2em; }
+  .consent li { margin:.35em 0; }
+  .flash { color:var(--red); font-size:.92rem; font-weight:600; margin-top:6px; }
+  .test pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:#fff; border:1px solid var(--line); padding:10px; border-radius:8px; }
+  a { color:var(--red); }
+  .qcard.missing { border-left-color:var(--red); background:#fbeae6; }
+  .missing-note { color:var(--red); font-weight:600; font-size:.92rem; margin:.4em 0 0; }
+  .nudge { background:#fbeae6; border:2px solid var(--rust); color:var(--tar); border-radius:10px; padding:10px 14px; margin:0 0 12px; font-weight:600; }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script>
+/* =====================================================================
+   SETTINGS: edit this block only
+   ===================================================================== */
+const CONFIG = {
+  // Where answers are sent (HTTP POST, JSON body). Leave "" for TEST MODE:
+  // nothing is sent and the answers are shown on screen at the end.
+  SUBMIT_URL: "https://script.google.com/macros/s/AKfycby3yvEtxHr0iFRLZTsW12p9AQop45JJSfg-BDquAOv4GjE3FJXnNs-PI7OFWihJfK-V/exec",
+  FORM_VERSION: "v1.0-pilot",
+
+  // Daytime photo pairs: the form shows DAY_PAIRS_SHOWN pairs, in random order,
+  // and swaps which photo is "1" and which is "2" at random.
+  // Tip: make each pair differ mainly in vending (e.g. cart street vs similar street with no vendors).
+  DAY_PAIRS_SHOWN: 4,
+  DAY_PAIRS: [
+    { id: "P1", a: { id: "P1a", src: "day1a.jpg" }, b: { id: "P1b", src: "day1b.jpg" } },
+    { id: "P2", a: { id: "P2a", src: "day2a.jpg" }, b: { id: "P2b", src: "day2b.jpg" } },
+    { id: "P3", a: { id: "P3a", src: "day3a.jpg" }, b: { id: "P3b", src: "day3b.jpg" } },
+    { id: "P4", a: { id: "P4a", src: "day4a.jpg" }, b: { id: "P4b", src: "day4b.jpg" } }
+  ],
+
+  // Night photo pairs: same logic as the daytime pairs.
+  NIGHT_PAIRS_SHOWN: 3,
+  NIGHT_PAIRS: [
+    { id: "N1", a: { id: "N1a", src: "night1a.jpg" }, b: { id: "N1b", src: "night1b.jpg" } },
+    { id: "N2", a: { id: "N2a", src: "night2a.jpg" }, b: { id: "N2b", src: "night2b.jpg" } },
+    { id: "N3", a: { id: "N3a", src: "night3a.jpg" }, b: { id: "N3b", src: "night3b.jpg" } }
+  ]
+};
+/* ===================================================================== */
+
+const AGREE = ["1", "2", "3", "4", "5", "Don't know"];
+
+const app = document.getElementById("app");
+const answers = {};
+const meta = { response_id: randomId(), form_version: CONFIG.FORM_VERSION, test_mode: !CONFIG.SUBMIT_URL };
+let pages = [];
+let idx = 0;
+let inProgress = false;
+
+function randomId() {
+  const a = new Uint8Array(6);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => b.toString(16).padStart(2, "0")).join("");
+}
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function placeholder(label) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520"><rect width="100%" height="100%" fill="#d9d9d4"/><text x="50%" y="50%" font-family="sans-serif" font-size="40" fill="#555" text-anchor="middle" dominant-baseline="middle">Photo ${label}</text></svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => { if (c != null) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+  return e;
+}
+function openZoom(img) {
+  const z = el("div", { class: "zoom", role: "dialog", "aria-label": "Enlarged photo" }, el("img", { src: img.src || placeholder(img.id), alt: "Photo " + img.id }));
+  z.addEventListener("click", () => z.remove());
+  document.body.appendChild(z);
+}
+function photo(img, noZoom) {
+  const i = el("img", { class: "photo", alt: "Photo " + img.id, src: img.src || placeholder(img.id) });
+  i.addEventListener("error", () => { i.src = placeholder(img.id); }, { once: true });
+  if (!noZoom) i.addEventListener("click", () => openZoom(img));
+  return i;
+}
+const has = (id, v) => Array.isArray(answers[id]) && answers[id].includes(v);
+
+/* ---------- questions ---------- */
+function buildPages() {
+  const p = [];
+
+  p.push({ section: "About you", title: "First, a little about you", intro: "Three quick ones. No names, no addresses.", questions: [
+    { id: "age", type: "radio", label: "Your age", options: ["18–24", "25–34", "35–44", "45–59", "60+", "Prefer not to say"] },
+    { id: "station", type: "text", label: "Which railway or metro station is closest to the street you use the most?", placeholder: "Station name" },
+    { id: "gender", type: "radio", label: "Gender", options: ["Woman", "Man", "Non-binary", "Self-describe", "Prefer not to say"] },
+    { id: "gender_self", type: "text", label: "Please describe (Optional)", showIf: () => answers.gender === "Self-describe", placeholder: "" }
+  ]});
+
+  const nonBuyer = () => answers.buy_freq !== "Never";
+  p.push({ section: "Everyday use", title: "You and street vendors", intro: "How do vendors fit into your day?", questions: [
+    { id: "buy_freq", type: "radio", label: "How often do you buy something from a street vendor?", options: ["Every day", "A few times a week", "About once a week", "Less often", "Never"] },
+    { id: "buy_what", type: "check", label: "What do you buy from street vendors?", hint: "Choose all that apply.", showIf: nonBuyer, exclusive: ["Nothing"],
+      options: ["Food or drinks", "Fruit or vegetables", "Flowers or puja items", "Clothes or accessories", "Phone or small household items", "Services (repair, cobbler, keys, barber)", "Nothing", "Other"] },
+    { id: "buy_what_other", type: "text", label: "Other things you buy (Optional)", placeholder: "", showIf: () => nonBuyer() && has("buy_what", "Other") },
+    { id: "buy_why", type: "check", label: "When you buy from a street vendor and not a shop, what are the main reasons?", hint: "Choose all that apply.", showIf: nonBuyer, exclusive: ["I don't buy from vendors"],
+      options: ["Cheaper", "On my way", "Quicker", "Open when shops are closed", "I know the vendor", "Not sold in shops", "I don't buy from vendors", "Other"] },
+    { id: "buy_why_other", type: "text", label: "Other reason (Optional)", placeholder: "", showIf: () => nonBuyer() && has("buy_why", "Other") }
+  ]});
+
+  p.push({ section: "Everyday use", title: "The street you use most", questions: [
+    { id: "b4", type: "likert", label: "Think about the street you use most.", hint: "1 = Strongly disagree, 5 = Strongly agree",
+      items: [
+        { id: "b4_easier", text: "Vendors make it easier to get what I need during my day." },
+        { id: "b4_harder_walk", text: "Vendors make it harder to walk on the footpath." },
+        { id: "b4_safer_evening", text: "Vendors make the street feel safer in the evening." },
+        { id: "b4_social_plans", text: "Vendor food stalls are one of the places I make plans with my friends/family to stop, meet or talk." },
+        { id: "b4_shelter", text: "During rains or extreme heat, I sometimes take shelter at a vendor’s stall." }
+      ] },
+    { id: "easier_open", type: "textarea", label: "What is one thing street vendors make easier for you? (Optional)" },
+    { id: "harder_open", type: "textarea", label: "What is one thing street vendors make harder for you? (Optional)" }
+  ]});
+
+  // Photo pairs: daytime first, then night
+  const dayPairs = shuffle(CONFIG.DAY_PAIRS).slice(0, CONFIG.DAY_PAIRS_SHOWN);
+  const nightPairs = shuffle(CONFIG.NIGHT_PAIRS).slice(0, CONFIG.NIGHT_PAIRS_SHOWN);
+  meta.day_pairs_order = dayPairs.map(x => x.id);
+  meta.night_pairs_order = nightPairs.map(x => x.id);
+  const total = dayPairs.length + nightPairs.length;
+  const sides = pr => { const flip = Math.random() < 0.5; return { left: flip ? pr.b : pr.a, right: flip ? pr.a : pr.b }; };
+  // Reasons: plain words for respondents; value codes kept in REASON_CODES for analysis.
+  const REASONS = [
+    "More space to walk", "Less crowded, calmer", "I can buy things I need here", "Things are cheaper here",
+    "A place to stop, meet or talk", "More people around, feels lively", "Feels safer",
+    "Looks cleaner or more organised", "More shade, more comfortable"
+  ];
+  meta.reason_order = {};
+  const pairPage = (pr, n, intro, prefLabel) => {
+    const k = "pair_" + pr.id + "_";
+    const order = shuffle(REASONS).concat(["Other"]);   // shuffled per pair, "Other" always last
+    meta.reason_order[pr.id] = order;
+    const chose = () => answers[k + "pref"] === "1" || answers[k + "pref"] === "2";
+    const s = sides(pr);
+    return { section: "Photos", title: `Street ${n} of ${total}`, intro, pair: s, questions: [
+      { id: k + "pref", type: "pickpair", pair: s, label: prefLabel, options: ["1", "2", "No difference"] },
+      // SKIP LOGIC: only asked if they chose a street
+      { id: k + "reasons", type: "check", max: 3, chips: true, label: "Nice pick! What made you choose it?", hint: "Choose up to 3.", showIf: chose, options: order },
+      { id: k + "reason_other", type: "text", label: "Other reason (Optional)", placeholder: "",
+        showIf: () => chose() && has(k + "reasons", "Other") }
+    ]};
+  };
+  let n = 0;
+  dayPairs.forEach(pr => {
+    n++;
+    p.push(pairPage(pr, n, n === 1 ? "Now for the fun part: we show you two versions of a street, you pick the one you prefer. Go with your gut, there are no right or wrong answers." : null,
+      "Which of these two streets would you prefer to use in your daily life?"));
+  });
+  nightPairs.forEach((pr, i) => {
+    n++;
+    p.push(pairPage(pr, n, i === 0 ? "These photos show streets at night." : null,
+      "Which street would you rather walk along alone at night?"));
+  });
+
+  const WHEN = ["Weekday mornings", "Weekday evenings", "Weekends", "Festival days", "Never"];
+  p.push({ section: "Time", title: "Streets change with time", intro: "Mornings, evenings, festivals: the same street can feel very different.", questions: [
+    { id: "useful_when", type: "check", chips: true, max: 2, exclusive: ["Never"],
+      label: "When are street vendors most useful to you?", hint: "Choose up to 2.", options: WHEN },
+    { id: "inway_when", type: "check", chips: true, max: 2, exclusive: ["Never"],
+      label: "When do street vendors get in your way most?", hint: "Choose up to 2.", options: WHEN },
+    { id: "unsafe_why", type: "check", max: 2, exclusive: ["I usually feel safe"],
+      label: "When you feel unsafe on the street you use most, what is it mostly about?", hint: "Choose up to 2.",
+      options: ["Traffic", "Crowds", "Theft", "Harassment", "Poor lighting", "Street too empty", "I usually feel safe", "Other"] },
+    { id: "unsafe_why_other", type: "text", label: "Other reason (Optional)", placeholder: "", showIf: () => has("unsafe_why", "Other") },
+    // SKIP LOGIC: only shown if something other than "I usually feel safe" is ticked
+    { id: "unsafe_when", type: "radio", label: "At what time is that most often?",
+      showIf: () => Array.isArray(answers.unsafe_why) && answers.unsafe_why.length > 0 && !has("unsafe_why", "I usually feel safe"),
+      options: ["Morning", "Evening", "Late night", "Festival days", "Don't know"] }
+  ]});
+
+  p.push({ section: "Rules", title: "Almost there", intro: "A few last questions about rules on the street.", questions: [
+    { id: "moved_freq", type: "radio", label: "In the last 12 months, about how many times have you seen vendors removed from a street (asked to move, or their goods taken away)?", options: ["0 times", "1–2 times", "3–5 times", "6–10 times", "More than 10 times", "Don't remember"] },
+    { id: "moved_change", type: "check", chips: true, max: 3, exclusive: ["Nothing changes for me", "I haven't seen this happen"],
+      label: "When vendors are moved off a street, what changes for you?", hint: "Choose up to 3.",
+      options: ["More space to walk", "Calmer, less crowded", "Cleaner or more organised", "Harder to buy things I need", "Fewer cheap options", "Street feels emptier or less safe", "Less lively, fewer people to talk to", "Nothing changes for me", "I haven't seen this happen", "Other"] },
+    { id: "moved_change_other", type: "text", label: "Other change (Optional)", placeholder: "", showIf: () => has("moved_change", "Other") },
+    { id: "view", type: "radio", label: "Which is closest to your view?", options: ["Vendors should be allowed on most streets", "Only on some streets or at some times", "Vendors should not be on streets", "It depends (please explain)", "No opinion"] },
+    { id: "view_explain", type: "text", label: "Please explain (Optional)", showIf: () => answers.view === "It depends (please explain)", placeholder: "" },
+    { id: "anything_else", type: "textarea", label: "Is there anything else about street vendors you want to tell us? (Optional)" }
+  ]});
+
+  p.push({ section: "Finish", title: "You did it!", intro: "Thank you for sharing how you see Mumbai's streets. Press Submit to send your answers.", questions: [], submit: true });
+  return p;
+}
+
+/* ---------- rendering ---------- */
+function choiceList(name, options, type, isChecked, onChange, extraClass) {
+  const wrap = el("div", { class: "opts" + (extraClass ? " " + extraClass : ""), role: type === "radio" ? "radiogroup" : "group" });
+  options.forEach(o => {
+    const inp = el("input", { type, name, value: o });
+    inp.checked = isChecked(o);
+    inp.addEventListener("change", () => onChange(o, inp.checked));
+    wrap.appendChild(el("label", { class: "opt", "data-v": o }, inp, el("span", {}, o)));
+  });
+  return wrap;
+}
+
+function renderQ(q) {
+  const box = el("div", { class: "qcard" + (missing.has(q.id) ? " missing" : "") });
+  if (q.type !== "pair") box.appendChild(el("p", { class: "q" }, q.label));
+  if (q.hint) box.appendChild(el("p", { class: "hint" }, q.hint));
+
+  if (q.type === "pickpair") {
+    box.appendChild(el("p", { class: "hint" }, "Tap the photo you prefer."));
+    const card = (img, side) => {
+      const picked = answers[q.id] === side;
+      const zoom = el("button", { type: "button", class: "zoombtn", "aria-label": "See photo " + side + " larger" }, "Zoom");
+      zoom.addEventListener("click", e => { e.stopPropagation(); openZoom(img); });
+      const fig = el("button", { type: "button", class: "pick" + (picked ? " picked" : ""), "aria-pressed": picked ? "true" : "false",
+        onclick: () => { answers[q.id] = side; render(); } },
+        photo(img, true), el("span", { class: "tag" }, picked ? "Your pick" : "Street " + side));
+      return el("div", { class: "pickwrap" }, fig, zoom);
+    };
+    box.appendChild(el("div", { class: "pair" }, card(q.pair.left, "1"), card(q.pair.right, "2")));
+    box.appendChild(choiceList(q.id, ["No difference"], "radio", o => answers[q.id] === o, o => { answers[q.id] = o; render(); }, "pills nodiff"));
+  }
+  else if (q.type === "radio" || q.type === "choose") {
+    box.appendChild(choiceList(q.id, q.options, "radio", o => answers[q.id] === o,
+      o => { answers[q.id] = o; render(); }, q.type === "choose" ? "pills" : ""));
+  }
+  else if (q.type === "check") {
+    const msg = el("div", { class: "flash" });
+    box.appendChild(choiceList(q.id, q.options, "checkbox", o => has(q.id, o), (o, on) => {
+      let cur = (answers[q.id] || []).slice();
+      const excl = q.exclusive || [];
+      if (on) {
+        if (excl.includes(o)) cur = [o];
+        else {
+          cur = cur.filter(x => !excl.includes(x));
+          if (q.max && cur.length >= q.max) { answers[q.id] = cur; render(); flash(q.id, `You can choose up to ${q.max}.`); return; }
+          cur.push(o);
+        }
+      } else cur = cur.filter(x => x !== o);
+      answers[q.id] = cur; render();
+    }, q.chips ? "chips" : ""));
+    msg.id = "flash_" + q.id;
+    box.appendChild(msg);
+  }
+  else if (q.type === "likert" || q.type === "grid") {
+    const list = q.type === "likert" ? q.items : q.rows;
+    const opts = q.type === "likert" ? AGREE : q.options;
+    list.forEach(it => {
+      box.appendChild(el("div", { class: "row" }, el("p", {}, it.text),
+        choiceList(it.id, opts, "radio", o => answers[it.id] === o, o => { answers[it.id] = o; render(); },
+          q.type === "likert" ? "pills likert" : "")));
+    });
+  }
+  else if (q.type === "text") {
+    const inp = el("input", { type: "text", placeholder: q.placeholder || "", "aria-label": q.label });
+    inp.value = answers[q.id] || "";
+    inp.addEventListener("input", () => { answers[q.id] = inp.value; });
+    box.appendChild(inp);
+  }
+  else if (q.type === "textarea") {
+    const t = el("textarea", { "aria-label": q.label });
+    t.value = answers[q.id] || "";
+    t.addEventListener("input", () => { answers[q.id] = t.value; });
+    box.appendChild(t);
+  }
+  if (missing.has(q.id)) box.appendChild(el("p", { class: "missing-note" }, "Not answered yet"));
+  return box;
+}
+
+function flash(id, text) {
+  const m = document.getElementById("flash_" + id);
+  if (m) { m.textContent = text; setTimeout(() => { m.textContent = ""; }, 2500); }
+}
+
+function navBar(buttons) {
+  return el("nav", {}, el("div", { class: "in" }, buttons));
+}
+
+
+const STOP_LABELS = { "About you": "You", "Everyday use": "Daily", "Photos": "Streets", "Time": "Time", "Rules": "Rules", "Finish": "Done" };
+function routeBar() {
+  const secs = [...new Set(pages.map(p => p.section))];
+  const cur = secs.indexOf(pages[idx].section);
+  const wrap = el("div", { class: "route", role: "img", "aria-label": `Section ${cur + 1} of ${secs.length}: ${pages[idx].section}` });
+  wrap.appendChild(el("div", { class: "ridden", style: `width:calc(${secs.length > 1 ? cur / (secs.length - 1) * 100 : 0}% - ${cur === 0 ? 0 : 16}px)` }));
+  secs.forEach((s, i) => wrap.appendChild(el("div", { class: "stop" + (i < cur ? " done" : i === cur ? " now" : "") }, el("i", {}), el("span", {}, STOP_LABELS[s] || s))));
+  return wrap;
+}
+// Soft required: closed questions are required; open text boxes are optional.
+// If someone presses Next with unanswered questions, they are shown once; pressing Next again skips them.
+let missing = new Set();
+const isOptional = q => q.type === "textarea" || (q.type === "text" && q.id !== "station");
+function unanswered(pg) {
+  const miss = [];
+  pg.questions.filter(q => (!q.showIf || q.showIf()) && !isOptional(q)).forEach(q => {
+    const ids = q.type === "likert" ? q.items.map(i => i.id) : q.type === "grid" ? q.rows.map(r => r.id) : [q.id];
+    if (ids.some(id => { const v = answers[id]; return v === undefined || v === "" || (Array.isArray(v) && !v.length); })) miss.push(q.id);
+  });
+  return miss;
+}
+function tryNext() {
+  const pg = pages[idx];
+  const miss = unanswered(pg);
+  if (miss.length && !pg._nudged) {
+    pg._nudged = true;
+    meta.skipped_after_reminder = meta.skipped_after_reminder || [];
+    missing = new Set(miss);
+    render();
+    const first = document.querySelector(".missing");
+    if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  if (miss.length) meta.skipped_after_reminder.push(...miss);
+  missing = new Set();
+  go(1);
+}
+
+function render() {
+  const pg = pages[idx];
+  if (pg._nudged) missing = new Set(unanswered(pg));   // warnings disappear as questions get answered
+  const y = window.scrollY;
+  app.innerHTML = "";
+  app.appendChild(routeBar());
+  if (pg.title) app.appendChild(el("div", { class: "board" }, el("h2", {}, pg.title)));
+  if (pg.intro) app.appendChild(el("p", { class: "intro" }, pg.intro));
+  if (missing.size) app.appendChild(el("p", { class: "nudge", role: "alert" }, "A few questions are still empty. You can answer them, or press Next again to skip."));
+  pg.questions.filter(q => !q.showIf || q.showIf()).forEach(q => app.appendChild(renderQ(q)));
+
+  const back = el("button", { type: "button", onclick: () => go(-1) }, "Back");
+  const next = el("button", { type: "button", class: "primary", onclick: () => pg.submit ? submit() : tryNext() }, pg.submit ? "Submit" : "Next");
+  app.appendChild(navBar(idx > 0 ? [back, next] : [next]));
+  window.scrollTo(0, y);
+}
+
+function go(step) {
+  missing = new Set();
+  idx = Math.max(0, Math.min(pages.length - 1, idx + step));
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- consent and end screens ---------- */
+function renderConsent() {
+  app.innerHTML = "";
+  const box = el("input", { type: "checkbox", id: "consent" });
+  const start = el("button", { type: "button", class: "primary", disabled: "" }, "Start survey");
+  box.addEventListener("change", () => { start.disabled = !box.checked; });
+  start.addEventListener("click", () => {
+    if (!box.checked) return;
+    meta.consent = true;
+    meta.started_at = new Date().toISOString();
+    inProgress = true;
+    pages = buildPages();
+    idx = 0;
+    render();
+    window.scrollTo(0, 0);
+  });
+
+  app.appendChild(el("div", { class: "consent" },
+    el("div", { class: "board" }, el("h1", {}, "About this survey")),
+    el("p", {}, "I am Heli Kothari, a master's student at the Institute for Advanced Architecture of Catalonia (IAAC) in Barcelona, Spain. I am studying how street vendors affect the people who use Mumbai's streets: what they make easier, and what they make harder."),
+    el("ul", {},
+      el("li", {}, "The survey takes about 5 minutes."),
+      el("li", {}, "You must be 18 or older to take part."),
+      el("li", {}, "Taking part is your choice. You can skip any question. You can stop at any time."),
+      el("li", {}, "I will not ask for your name, phone number or address. Please do not write names of people or shops, or addresses, in your answers."),
+      el("li", {}, "Your answers will be combined with other people's answers. Results will show groups and areas, never single people."),
+      el("li", {}, "There are no right or wrong answers. I want to know about your own experience."),
+      el("li", {}, "Questions: ", el("a", { href: "mailto:heli.kothari@students.iaac.net" }, "heli.kothari@students.iaac.net"))
+    ),
+    el("label", { class: "opt", for: "consent" }, box, el("span", {}, "I have read this. I am 18 or older. I agree to take part."))
+  ));
+  if (meta.test_mode) app.appendChild(el("p", { class: "note" }, "Test mode: answers are not sent anywhere. They are shown on screen at the end."));
+  app.appendChild(navBar([start]));
+}
+
+function endScreen(text, extra) {
+  inProgress = false;
+  app.innerHTML = "";
+  app.appendChild(el("div", { class: "board" }, el("h1", {}, "Thank you!")));
+  app.appendChild(el("p", {}, text));
+  if (extra) app.appendChild(extra);
+  window.scrollTo(0, 0);
+}
+
+/* ---------- collecting and sending ---------- */
+function collect() {
+  const out = {};
+  const keep = v => v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
+  pages.forEach(pg => pg.questions.forEach(q => {
+    if (q.showIf && !q.showIf()) return;            // skipped questions are not saved
+    if (q.type === "likert") q.items.forEach(i => { if (keep(answers[i.id])) out[i.id] = answers[i.id]; });
+    else if (q.type === "grid") q.rows.forEach(r => { if (keep(answers[r.id])) out[r.id] = answers[r.id]; });
+    else if (q.type === "choose" || q.type === "pickpair") {
+      if (keep(answers[q.id])) {
+        const v = answers[q.id];
+        out[q.id] = { answer: v, chosen_image: v === "1" ? pg.pair.left.id : v === "2" ? pg.pair.right.id : null, shown_as_1: pg.pair.left.id, shown_as_2: pg.pair.right.id };
+      }
+    }
+    else if (keep(answers[q.id])) out[q.id] = typeof answers[q.id] === "string" ? answers[q.id].trim() : answers[q.id];
+  }));
+  return out;
+}
+
+async function submit() {
+  const payload = { meta: Object.assign({}, meta, { submitted_at: new Date().toISOString() }), answers: collect() };
+
+  if (!CONFIG.SUBMIT_URL) {
+    endScreen("Your answers have been recorded.",
+      el("div", { class: "test note" }, el("p", {}, "Test mode: this is what would be sent."), el("pre", {}, JSON.stringify(payload, null, 2))));
+    return;
+  }
+  const btn = document.querySelector("nav button.primary");
+  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+  try {
+    // text/plain avoids a CORS preflight; most form back-ends (e.g. a Google Apps Script web app) accept it
+    await fetch(CONFIG.SUBMIT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) });
+    endScreen("Your answers have been sent. You can close this page now.");
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = "Try again"; }
+    flashGlobal("Could not send. Please check your internet connection and press Try again.");
+  }
+}
+function flashGlobal(text) {
+  let m = document.getElementById("flash_global");
+  if (!m) { m = el("p", { class: "flash", id: "flash_global" }); app.appendChild(m); }
+  m.textContent = text;
+}
+
+window.addEventListener("beforeunload", e => { if (inProgress) { e.preventDefault(); e.returnValue = ""; } });
+renderConsent();
+</script>
+</body>
+</html>
